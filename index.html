@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trader System</title>
+<meta name="claude:search" content="An anime-style leveling-up trading journal: futures trades load into a glowing system-window interface where the trader earns XP and ranks from E to S for discipline, clears daily quests, unlocks titles and takes XP penalties for rule breaks. Each trade can be graded, tagged and commented, each day journaled, with an equity curve, P&L calendar and battle log. Like an RPG status screen for a trading journal.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an anime "System" speaking to a player: terse bracketed notices, earned praise, real penalties.
+   IDEA: the glowing status window from a leveling-up story: rank, level, XP bar, stats, daily quests.
+   PICTURE: the status window with the rank sigil and XP bar; the equity curve drawn as a glowing trail.
+   COLOUR and TYPE: night ink #070b16, system blue #5cc8ff glow, gold for level-ups, red for penalties, mint for gains; Chakra Petch.
+   LAYOUT: status window + stats on top, quests and curve, calendar and battle log, breakdowns; drawers for a trade and a day. */
+:root{color-scheme:dark;--bg:#070b16;--win:rgb(12 20 42/.88);--ink:#e8f3ff;--mute:#8ea6c8;--sys:#5cc8ff;--line:rgb(92 200 255/.28);--gold:#ffcf4d;--gain:#3ee6a0;--loss:#ff4d6d;--soft:rgb(92 200 255/.07)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#13306a 0,transparent 60%),radial-gradient(900px 500px at -10% 30%,#1a1250 0,transparent 55%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 "Chakra Petch",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.band{padding:clamp(16px,2.6vw,32px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:700;text-wrap:balance;letter-spacing:.01em}h2{font-size:21px}h3{font-size:16px}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pos{color:var(--gain)}.neg{color:var(--loss)}.mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.win{background:var(--win);border:1px solid var(--line);border-radius:4px;box-shadow:0 0 0 1px rgb(92 200 255/.06) inset,0 0 28px rgb(92 200 255/.12);backdrop-filter:blur(6px);position:relative}
+.win::before{content:"";position:absolute;inset:-1px;border-radius:4px;pointer-events:none;background:linear-gradient(90deg,var(--sys),transparent 18%,transparent 82%,var(--sys)) top/100% 1px no-repeat}
+.tag{font-size:12px;color:var(--sys);letter-spacing:.08em}
+.btn{min-height:44px;padding:8px 14px;border:1px solid var(--line);background:rgb(92 200 255/.08);border-radius:3px;font-size:15px}
+.btn:hover{background:rgb(92 200 255/.16)}.btn.gold{border-color:var(--gold);color:var(--gold);background:rgb(255 207 77/.08)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media(max-width:880px){.hero{grid-template-columns:minmax(0,1fr)}}
+.status{padding:20px 22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.sigil{width:118px;height:118px;display:grid;place-items:center;position:relative}
+.sigil svg{position:absolute;inset:0;animation:spin 24s linear infinite}
+.sigil b{font-size:58px;line-height:1;color:var(--gold);text-shadow:0 0 18px rgb(255 207 77/.6)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:480px){.status{grid-template-columns:minmax(0,1fr)}.sigil{width:92px;height:92px}.sigil b{font-size:44px}}
+.lv{font-size:clamp(30px,4vw,44px);font-weight:700}.lv small{font-size:15px;color:var(--mute);font-weight:500;margin-left:8px}
+.xp{height:14px;border:1px solid var(--line);margin:10px 0 6px;background:rgb(0 0 0/.35);position:relative;overflow:hidden}
+.xp i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#2f7bff,var(--sys));box-shadow:0 0 14px var(--sys);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.title{color:var(--gold);font-weight:600}
+.typer{font-size:14px;color:var(--sys);min-height:21px;margin-top:8px}
+.typer::after{content:"▍";animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.stats{padding:18px 20px}
+.stat{display:grid;grid-template-columns:7.2em minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.stat .t{height:8px;background:rgb(0 0 0/.4);border:1px solid var(--line);position:relative}
+.stat .t i{position:absolute;inset:0 auto 0 0;width:0;background:var(--sys);box-shadow:0 0 10px var(--sys);transition:width 1s ease}
+.stat b{text-align:right;font-variant-numeric:tabular-nums}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.top h1{font-size:clamp(22px,3vw,30px)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.ctl select{min-height:44px;padding:8px 12px;border:1px solid var(--line);background:#0c1430;border-radius:3px;font-size:15px;max-width:100%}
+.note{font-size:14px;min-height:20px;margin:-6px 0 10px;color:var(--mute)}.note.err{color:var(--loss)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}
+.kpi{padding:12px 14px}.kpi b{display:block;font-size:clamp(20px,2.4vw,26px);font-variant-numeric:tabular-nums;line-height:1.15}.kpi span{font-size:12px;color:var(--mute)}
+</style>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div><div class="tag">[ SYSTEM ] TRADER STATUS WINDOW</div><h1 id="headline">Loading player data…</h1></div>
+    <div class="ctl">
+      <select id="acct" aria-label="Account"><option value="all">All accounts</option></select>
+      <select id="range" aria-label="Date range"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="all">All time</option></select>
+      <button class="btn" id="refresh" type="button">Refresh</button>
+      <button class="btn" id="setup" type="button">Connect</button>
+    </div>
+  </div>
+  <div class="note" id="note"></div>
+  <div class="hero">
+    <div class="win status">
+      <div class="sigil"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="none" stroke="#5cc8ff" stroke-opacity=".5" stroke-dasharray="3 7"/><circle cx="60" cy="60" r="46" fill="none" stroke="#ffcf4d" stroke-opacity=".55"/><path d="M60 8 L68 22 L52 22Z M60 112 L52 98 L68 98Z M8 60 L22 52 L22 68Z M112 60 L98 68 L98 52Z" fill="#5cc8ff" fill-opacity=".7"/></svg><b id="rank">E</b></div>
+      <div>
+        <div class="lv"><span id="lv">Lv. 1</span><small id="rankname">E-Rank Trader</small></div>
+        <div class="title" id="titleTxt">Title: Newly Awakened</div>
+        <div class="xp" aria-label="Experience"><i id="xpbar"></i></div>
+        <div class="num mute" style="font-size:13px;white-space:normal" id="xptxt">0 / 120 XP</div>
+        <div class="typer" id="typer"></div>
+      </div>
+    </div>
+    <div class="win stats" id="stats"><div class="tag" style="margin-bottom:6px">[ STATS ]</div></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px}
+@media(max-width:880px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{padding:16px 18px}.cap{font-size:13px;color:var(--mute);margin:2px 0 10px}
+.quest{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.quest .box{width:22px;height:22px;border:1px solid var(--sys);display:grid;place-items:center;color:var(--gold);font-weight:700}
+.quest.done{color:var(--mute)}.quest.done .box{background:rgb(255 207 77/.12);border-color:var(--gold)}
+.quest.fail .box{border-color:var(--loss);color:var(--loss)}
+.quest .xpv{font-size:13px;color:var(--gold)}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.penalty{margin-top:12px;padding:10px 12px;border:1px solid var(--loss);color:#ffd0d8;background:rgb(255 77 109/.08);font-size:14px;display:none}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="win card">
+    <div class="tag">[ DAILY QUEST ]</div><h2 id="qttl">Today's quests</h2>
+    <div class="cap">Clear them all for a bonus. Resets every day.</div>
+    <div id="quests"></div>
+    <div class="penalty" id="penalty"></div>
+  </div>
+  <div class="win card">
+    <div class="tag">[ EQUITY TRAIL ]</div><h2>Net P&amp;L after fees</h2>
+    <div class="cap">Each step is one trade. Red marks are trades taken after your stop rule.</div>
+    <div class="fig" id="eqfig"><svg id="eq" role="img" aria-label="Cumulative net P&L"></svg></div>
+  </div>
+</div></section>
+
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .dow{font-size:12px;color:var(--mute);text-align:center}
+.cal button{aspect-ratio:1/.82;border:1px solid var(--line);background:rgb(0 0 0/.25);padding:3px 5px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-size:12px;min-height:44px;border-radius:2px}
+.cal button .d{color:var(--mute)}.cal button .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.cal button.empty{visibility:hidden}
+.calnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.calnav button{min-width:44px;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.chip{min-height:40px;padding:6px 12px;border:1px solid var(--line);background:transparent;border-radius:2px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--sys);color:#04101f;border-color:var(--sys)}
+.search{min-height:44px;padding:8px 12px;border:1px solid var(--line);background:#0c1430;border-radius:3px;font-size:16px;width:min(260px,100%)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;font-weight:600;color:var(--sys);text-align:left;padding:8px 10px;border-bottom:1px solid var(--sys);letter-spacing:.05em}
+td{padding:9px 10px;border-bottom:1px solid rgb(92 200 255/.12)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+td.r,th.r{text-align:right}
+.flag{display:inline-block;font-size:11px;padding:1px 6px;border:1px solid currentColor;margin:1px 2px 1px 0;white-space:nowrap;border-radius:2px}
+.flag.bad{color:var(--loss)}.flag.ok{color:var(--gain)}.flag.info{color:var(--sys)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack td.r{text-align:start}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="win card">
+    <div class="tag">[ DUNGEON LOG ]</div>
+    <div class="calnav"><button class="btn" type="button" id="calprev" aria-label="Previous month">‹</button><h2 id="calttl">Month</h2><button class="btn" type="button" id="calnext" aria-label="Next month">›</button></div>
+    <div class="cal" id="cal"></div>
+    <div class="cap" style="margin-top:10px">Tap a day to journal it. ✦ means you wrote it up.</div>
+  </div>
+  <div class="win card">
+    <div class="tag">[ BATTLE LOG ]</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:end"><h2>Every trade</h2><input class="search" id="q" type="search" placeholder="Search notes and tags" aria-label="Search notes and tags"></div>
+    <div class="chips" id="filters"></div>
+    <div class="scroll"><table class="stack" id="ledger"><thead><tr><th>When (CT)</th><th>Contract</th><th>Side</th><th class="r">Size</th><th class="r">Hold</th><th class="r">Net</th><th>Flags</th><th>Review</th></tr></thead><tbody></tbody></table></div>
+    <button class="btn" id="more" type="button" hidden style="margin-top:10px">Show more</button>
+  </div>
+</div></section>
+
+<style>
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:7.6em minmax(0,1fr) 5.4em;gap:8px;align-items:center;font-size:13px}
+.bar .track{position:relative;height:12px;background:rgb(0 0 0/.3)}
+.bar .track i{position:absolute;top:0;bottom:0}.bar .track .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.bar .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .val{text-align:right}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge{padding:12px;border:1px solid var(--line);background:rgb(0 0 0/.25);font-size:13px}
+.badge b{display:block;font-size:15px;color:var(--gold)}.badge.locked{opacity:.4;filter:grayscale(1)}.badge.locked b{color:var(--mute)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="win card" style="margin-bottom:16px"><div class="tag">[ TITLES ]</div><h2 style="margin-bottom:10px">Achievements</h2><div class="badges" id="badges"></div></div>
+  <div class="tag">[ ANALYSIS ]</div><h2 style="margin:4px 0 12px">Where your edge is, and where it leaks</h2>
+  <div class="ins" id="insights"></div>
+  <details class="win card" style="margin-top:16px">
+    <summary style="cursor:pointer;font-weight:600;min-height:28px">[ RULES ] Your trading rules and XP table</summary>
+    <form id="rules" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px">
+      <label>Stop after losses<input class="search" type="number" min="1" max="10" name="maxLosses"></label>
+      <label>Stop after wins<input class="search" type="number" min="1" max="10" name="maxWins"></label>
+      <label>Start (CT hour)<input class="search" type="number" min="0" max="23" name="start"></label>
+      <label>End (CT hour)<input class="search" type="number" min="1" max="24" name="end"></label>
+      <div style="align-self:end"><button class="btn gold" type="submit">Save rules</button> <span id="rulesmsg" class="mute" style="font-size:14px"></span></div>
+    </form>
+    <p class="mute" style="font-size:14px">XP: +20 per trade inside your rules · +40 per trade you review · +40 for a pre-market plan · +80 for a day review · +100 for a clean day (no trades after your stop). Penalties: −30 per trade after your stop, −10 per trade outside your hours. Trade XP and penalties count from the moment you first opened this page (your Awakening); reviewing older trades still earns XP. Level n needs 120 × n² XP total. Ranks: E (Lv 1–4), D (5–9), C (10–14), B (15–19), A (20–29), S (30+).</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="export">Copy backup</button><label class="btn" style="display:inline-flex;align-items:center">Import backup or trades file<input type="file" id="import" accept=".json,application/json" hidden></label></div>
+  </details>
+</div></section>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgb(2 4 12/.6);display:none;z-index:20}body.open .scrim{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#0a1229;z-index:21;transform:translateX(100%);transition:transform .22s ease;overflow-y:auto;padding:18px 20px 40px;border-left:1px solid var(--sys);box-shadow:-10px 0 40px rgb(92 200 255/.15);visibility:hidden}
+.drawer.on{transform:none;visibility:visible}
+.dhead{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:10px}
+.x{min-width:44px;min-height:44px;font-size:20px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.facts div{border:1px solid var(--line);padding:7px 9px;font-size:12px;color:var(--mute)}.facts b{display:block;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.f{display:grid;gap:6px;margin-bottom:14px}.f>span{font-size:13px;font-weight:600;color:var(--sys)}
+.f textarea,.f input{width:100%;padding:10px 12px;border:1px solid var(--line);background:#0c1430;border-radius:2px;font-size:16px}
+.f textarea{min-height:104px;resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;min-width:44px;padding:6px 11px;border:1px solid var(--line);background:transparent;font-size:14px;border-radius:2px}
+.seg button[aria-pressed=true]{background:var(--sys);color:#04101f;border-color:var(--sys)}
+.seq{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 12px}
+.seq button{min-height:40px;padding:4px 9px;border:1px solid var(--line);background:rgb(0 0 0/.3);font-size:13px;font-variant-numeric:tabular-nums}
+.coach{white-space:pre-wrap;border-left:2px solid var(--sys);padding:10px 12px;background:var(--soft);font-size:15px;margin-top:10px}
+.savebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.modal{position:fixed;inset:0;display:none;place-items:center;z-index:40;background:rgb(2 4 12/.72)}
+.modal.on{display:grid}
+.lvup{text-align:center;padding:30px 36px;width:min(440px,92vw);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.lvup .big{font-size:clamp(40px,9vw,60px);font-weight:700;color:var(--gold);text-shadow:0 0 24px rgb(255 207 77/.7);letter-spacing:.06em}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:41;width:100%;height:100%}
+.float{position:fixed;z-index:42;color:var(--gold);font-weight:700;pointer-events:none;animation:rise 1.3s ease-out forwards;text-shadow:0 0 10px rgb(255 207 77/.7)}
+@keyframes rise{to{transform:translateY(-60px);opacity:0}}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:43;padding:12px 18px;max-width:92vw}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="tdrawer" aria-label="Trade detail" aria-hidden="true"></aside>
+<aside class="drawer" id="ddrawer" aria-label="Day journal" aria-hidden="true"></aside>
+<aside class="drawer" id="kdrawer" aria-label="Connect Hyperprop" aria-hidden="true"></aside>
+<div class="modal" id="modal"><div class="win lvup" role="dialog" aria-modal="true" aria-labelledby="lvbig"><div class="tag">[ SYSTEM ]</div><div class="big" id="lvbig">LEVEL UP!</div><div style="font-size:18px;margin:6px 0 4px" id="lvsub"></div><div class="mute" id="lvmsg" style="font-size:14px;margin-bottom:16px"></div><button class="btn gold" type="button" id="lvok">Continue</button></div></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<footer class="band mute" style="font-size:13px;padding-top:0"><div class="wrap" id="foot">Trades are read-only from Hyperprop. Times are Central. Your trades, notes and key stay in your own browser or Claude account; this site's code stores nothing on a server.</div></footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const SERVER="Hyperprop Platform MCP",TZ="America/Chicago",API="https://api.hyperprop.com/platform/v1/mcp",LS="tj.v1",LSK="tj.key",LST="tj.trades";
+const SETUPS=["ORB breakout","ORB retest","Reversal","Trend continuation","Scalp","No setup"];
+const TAGS=["Followed plan","Patient entry","Chased","FOMO","Revenge","Moved stop","Early exit","Oversized","Off my hours"];
+const EMO=["Calm","Confident","Anxious","Frustrated","Greedy","Bored"];
+const RANKS=[[30,"S"],[20,"A"],[15,"B"],[10,"C"],[5,"D"],[1,"E"]];
+const S={accounts:[],trades:[],notes:{},days:{},rules:{maxLosses:1,maxWins:2,start:9,end:12},meta:{},acct:"all",range:"90",filter:"all",q:"",shown:50,month:null,groups:[],byDay:{}};
+let db=null,mcp=null,sample=null;const inClaude=!!window.claude;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=v=>(v<0?"−$":"$")+Math.abs(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const cls=v=>v>0?"pos":v<0?"neg":"";
+const dF=new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"});
+const tF=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"});
+const hF=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hourCycle:"h23"});
+const mdF=new Intl.DateTimeFormat("en-US",{timeZone:TZ,month:"short",day:"numeric"});
+const dayOf=i=>dF.format(new Date(i)),hourOf=i=>(+hF.format(new Date(i)))%24,todayCT=()=>dF.format(new Date());
+const holdTxt=ms=>ms<6e4?Math.round(ms/1e3)+"s":ms<36e5?Math.floor(ms/6e4)+"m "+Math.round(ms%6e4/1e3)+"s":Math.floor(ms/36e5)+"h "+Math.round(ms%36e5/6e4)+"m";
+const note=(t,err)=>{const n=$("#note");n.textContent=t||"";n.className="note"+(err?" err":"")};
+const arr=p=>Array.isArray(p)?p:Array.isArray(p?.data)?p.data:Array.isArray(p?.data?.trades)?p.data.trades:Array.isArray(p?.trades)?p.trades:[];
+const safeId=s=>String(s).replace(/[^A-Za-z0-9_\-.~:@+]/g,"_").slice(0,180);
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* storage: Claude db inside claude.ai, otherwise this browser */
+const store={
+  async save(kind,id,body){
+    if(db){await db.doc(kind+"/"+id).set(body);return}
+    const all=lsGet(LS,{});(all[kind]=all[kind]||{})[id]=body;if(!lsSet(LS,all))throw new Error("full")},
+  loadLocal(){const all=lsGet(LS,{});S.notes=all.notes||{};S.days=all.days||{};if(all.settings?.rules)S.rules={...S.rules,...all.settings.rules};S.meta=all.meta?.main||{}}
+};
+
+/* derive: group copy-traded fills into decisions, flag rule breaks */
+function build(){
+  const r=S.rules;let tr=S.trades.filter(t=>S.acct==="all"||t.account_id===S.acct);
+  if(S.range!=="all"){const cut=Date.now()-(+S.range)*864e5;tr=tr.filter(t=>Date.parse(t.exit_time)>=cut)}
+  tr.sort((a,b)=>Date.parse(a.entry_time)-Date.parse(b.entry_time));
+  const G=[];
+  for(const t of tr){const te=Date.parse(t.entry_time);let g=null;
+    for(let i=G.length-1;i>=0&&te-G[i].t0<10000;i--){const c=G[i];if(c.contract===t.contract&&c.side===t.side&&!c.accts.has(t.account_id)){g=c;break}}
+    if(!g){g={id:"g-"+safeId(t.id),contract:t.contract,side:t.side,qty:t.quantity,entry:t.entry_price,exit:t.exit_price,t0:te,entryIso:t.entry_time,exitIso:t.exit_time,hold:t.duration_ms,accts:new Set(),trades:[],gross:0,fees:0,net:0};G.push(g)}
+    g.accts.add(t.account_id);g.trades.push(t);const fee=(+t.fee||0)+(+t.commission||0)+(+t.liquidation_fee||0);g.gross+=+t.pnl||0;g.fees+=fee;g.net+=(+t.pnl||0)-fee}
+  const byDay={};for(const g of G){g.day=dayOf(g.entryIso);g.hour=hourOf(g.entryIso);(byDay[g.day]=byDay[g.day]||[]).push(g)}
+  for(const d in byDay){let w=0,l=0,ple=0;for(const g of byDay[d]){g.flags=[];
+    if(l>=r.maxLosses||w>=r.maxWins||(w>=1&&l>=1))g.flags.push("After stop");
+    if(g.hour<r.start||g.hour>=r.end)g.flags.push("Off hours");
+    if(ple&&g.t0-ple<12e4)g.flags.push("Fast re-entry");
+    if(g.net>0)w++;else{l++;ple=Date.parse(g.exitIso)}}}
+  S.groups=G;S.byDay=byDay;
+}
+function stats(G){const w=G.filter(g=>g.net>0),l=G.filter(g=>g.net<=0),sw=w.reduce((a,g)=>a+g.net,0),sl=l.reduce((a,g)=>a+g.net,0);
+  return{n:G.length,net:sw+sl,wr:G.length?w.length/G.length:0,pf:sl?sw/-sl:0,aw:w.length?sw/w.length:0,al:l.length?sl/l.length:0}}
+
+/* the System: XP, level, stats, quests, titles (all accounts, all time) */
+function allGroups(){const keep=[S.acct,S.range,S.groups,S.byDay];S.acct="all";S.range="all";build();const out={G:S.groups,B:S.byDay};[S.acct,S.range,S.groups,S.byDay]=keep;return out}
+function system(){
+  const {G,B}=allGroups(),awake=S.meta.awakened||new Date().toISOString(),aMs=Date.parse(awake);let xp=0,reviewed=0,reviews=0;
+  for(const g of G){if(g.t0>=aMs){if(!g.flags.length)xp+=20;if(g.flags.includes("After stop"))xp-=30;if(g.flags.includes("Off hours"))xp-=10}if(S.notes[g.id]){xp+=40;reviewed++}}
+  for(const d in S.days){const j=S.days[d];if(j.plan)xp+=40;if(j.review){xp+=80;reviews++}}
+  const days=Object.keys(B).sort().filter(d=>B[d].every(g=>g.t0>=aMs));let streak=0,best=0,cur=0;const brk=d=>B[d].some(g=>g.flags.includes("After stop"));
+  for(const d of days){if(!brk(d)){xp+=100;cur++;best=Math.max(best,cur)}else cur=0}
+  for(let i=days.length-1;i>=0&&!brk(days[i]);i--)streak++;
+  xp=Math.max(0,xp);const lv=Math.floor(Math.sqrt(xp/120))+1,lo=120*(lv-1)**2,hi=120*lv**2,rank=RANKS.find(([m])=>lv>=m)[1];
+  const tot=G.length||1,st=stats(G);
+  const statRows=[["Discipline",G.filter(g=>!g.flags.includes("After stop")).length/tot],["Patience",G.filter(g=>g.hold>=6e4).length/tot],["Focus",G.filter(g=>!g.flags.includes("Off hours")).length/tot],["Precision",st.wr],["Risk control",st.al?Math.min(1,st.aw/Math.abs(st.al)/2):0],["Wisdom",G.length?reviewed/G.length:0]];
+  const dayNet=d=>B[d].reduce((a,g)=>a+g.net,0),allDays=Object.keys(B);
+  const T=[["First Blood","Win a trade",G.some(g=>g.net>0)],["Iron Will","Stop for the day after a losing first trade",allDays.some(d=>B[d].length===1&&B[d][0].net<=0)],["Sniper","One trade, one win, done",allDays.some(d=>B[d].length===1&&B[d][0].net>0)],["Scribe","Review 10 trades",reviewed>=10],["Chronicler","Write 5 day reviews",reviews>=5],["Monk Mode","3 clean days in a row",best>=3],["Green Week","5 green days",allDays.filter(d=>dayNet(d)>0).length>=5],["S-Rank","Reach level 30",lv>=30]];
+  const title=[...T].reverse().find(t=>t[2])?.[0]||"Newly Awakened";
+  return{xp,lv,lo,hi,rank,statRows,T,title,streak,awake};
+}
+const rankName={S:"S-Rank Trader",A:"A-Rank Trader",B:"B-Rank Trader",C:"C-Rank Trader",D:"D-Rank Trader",E:"E-Rank Trader"};
+function renderSystem(quiet){
+  const s=system();
+  $("#rank").textContent=s.rank;$("#lv").textContent="Lv. "+s.lv;$("#rankname").textContent=rankName[s.rank];$("#titleTxt").textContent="Title: "+s.title;
+  $("#xptxt").textContent=`${s.xp.toLocaleString()} XP · ${(s.hi-s.xp).toLocaleString()} to Lv. ${s.lv+1} · clean-day streak ${s.streak} · awakened ${mdF.format(new Date(s.awake))}`;
+  requestAnimationFrame(()=>{$("#xpbar").style.width=((s.xp-s.lo)/(s.hi-s.lo)*100).toFixed(1)+"%"});
+  $("#stats").innerHTML='<div class="tag" style="margin-bottom:6px">[ STATS ]</div>'+s.statRows.map(([n,v])=>`<div class="stat"><span>${n}</span><span class="t"><i data-w="${Math.round(v*100)}"></i></span><b>${Math.round(v*100)}</b></div>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const i of document.querySelectorAll(".stat i"))i.style.width=i.dataset.w+"%"}));
+  $("#badges").innerHTML=s.T.map(([n,d,ok])=>`<div class="badge ${ok?"":"locked"}"><b>${ok?"✦ ":""}${esc(n)}</b>${esc(d)}</div>`).join("");
+  const prev=S.meta.lv||0,prevT=S.meta.titles||[],got=s.T.filter(t=>t[2]).map(t=>t[0]);
+  if(!quiet){if(prev&&s.lv>prev)levelUp(s);else{const nt=got.filter(t=>!prevT.includes(t));if(prev&&nt.length)toast(`[ SYSTEM ] Title unlocked: ${nt[0]}`)}}
+  if(prev!==s.lv||got.length!==prevT.length||!S.meta.awakened){S.meta={lv:s.lv,titles:got,awakened:s.awake};store.save("meta","main",S.meta).catch(()=>{})}
+}
+function renderQuests(){
+  const d=todayCT(),G=S.byDay[d]||[],j=S.days[d]||{},brk=G.filter(g=>g.flags.includes("After stop"));
+  const Q=[["Write today's pre-market plan",!!j.plan,40,0],[`Take at most ${S.rules.maxWins} trades, inside your hours`,G.length>0&&G.length<=S.rules.maxWins&&!G.some(g=>g.flags.includes("Off hours")),20,G.length>S.rules.maxWins],["Stop when your rule says stop",G.length>0&&!brk.length,100,brk.length>0],["Review every trade you took",G.length>0&&G.every(g=>S.notes[g.id]),40,0],["Write the day review",!!j.review,80,0]];
+  $("#qttl").textContent=`Today's quests · ${Q.filter(q=>q[1]).length}/${Q.length}`;
+  $("#quests").innerHTML=Q.map(q=>`<div class="quest ${q[1]?"done":q[3]?"fail":""}"><span class="box">${q[1]?"✓":q[3]?"✕":""}</span><span>${esc(q[0])}</span><span class="xpv">+${q[2]} XP</span></div>`).join("")+(G.length?`<p class="mute" style="font-size:13px;margin:10px 0 0">Today: ${G.length} trade${G.length>1?"s":""}, <span class="${cls(G.reduce((a,g)=>a+g.net,0))}">${esc(money(G.reduce((a,g)=>a+g.net,0)))}</span>. Tap today in the dungeon log to journal it.</p>`:"");
+  const p=$("#penalty");if(brk.length){p.style.display="block";p.textContent=`[ WARNING ] Penalty zone: ${brk.length} trade${brk.length>1?"s":""} today after your stop rule (−${brk.length*30} XP, ${money(brk.reduce((a,g)=>a+g.net,0))}). Close the platform.`}else p.style.display="none";
+}
+
+/* render */
+function countUp(el,txt){const m=txt.match(/[\d,]+(\.\d+)?/);if(reduce||!m){el.textContent=txt;return}const target=parseFloat(m[0].replace(/,/g,"")),dec=m[1]?m[1].length-1:0,t0=performance.now();
+  const step=t=>{const k=Math.min(1,(t-t0)/700),v=target*(1-(1-k)**3);el.textContent=txt.replace(m[0],dec?v.toFixed(dec):Math.round(v).toLocaleString("en-US"));if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function renderTop(){
+  const G=S.groups,s=stats(G),brk=stats(G.filter(g=>g.flags.includes("After stop"))),ok=stats(G.filter(g=>!g.flags.includes("After stop")));
+  $("#headline").textContent=G.length?`${s.net>=0?"Up":"Down"} ${money(Math.abs(s.net))} after fees · ${s.n} trades`:(S.trades.length?"No closed trades in this range":"Waiting for trade data");
+  const k=[["Net after fees",money(s.net),cls(s.net)],["Win rate",Math.round(s.wr*100)+"%",""],["Profit factor",s.pf?s.pf.toFixed(2):"–",s.pf>=1?"pos":s.pf?"neg":""],["Avg win",money(s.aw),"pos"],["Avg loss",money(s.al),"neg"],["Before your stop",money(ok.net),cls(ok.net)],["After your stop",money(brk.net),cls(brk.net)]];
+  $("#kpis").innerHTML=k.map(([l,v,c])=>`<div class="win kpi"><b class="${c}" data-v="${esc(v)}">${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  for(const b of document.querySelectorAll(".kpi b"))countUp(b,b.dataset.v);
+}
+function drawEq(){
+  const svg=$("#eq"),W=svg.clientWidth,H=svg.clientHeight,G=S.groups;if(!W||!H)return;
+  if(!G.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="fill:#8ea6c8" font-size="14">No trades yet</text>`;return}
+  let c=0;const pts=[0,...G.map(g=>c+=g.net)],mn=Math.min(0,...pts),mx=Math.max(0,...pts),pad=mx-mn||1,L=W<520?8:58,R=8,T=10,B=22;
+  const x=i=>L+(W-L-R)*i/(pts.length-1||1),y=v=>T+(H-T-B)*(1-(v-mn)/pad);
+  const line=pts.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""),last=pts[pts.length-1],col=last>=0?"#3ee6a0":"#ff4d6d";
+  const ticks=W<520?"":[mn,(mn+mx)/2,mx].map(v=>`<text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" style="fill:#8ea6c8">${esc(money(v))}</text><line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" style="stroke:#5cc8ff;stroke-opacity:.1"/>`).join("");
+  const marks=G.map((g,i)=>g.flags.includes("After stop")?`<circle cx="${x(i+1)}" cy="${y(pts[i+1])}" r="2.6" style="fill:#ff4d6d"/>`:"").join("");
+  svg.innerHTML=`<defs><filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="ar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".25"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>${ticks}<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:#5cc8ff;stroke-opacity:.45;stroke-dasharray:3 5"/><path d="${line}L${x(pts.length-1)},${y(mn)}L${L},${y(mn)}Z" style="fill:url(#ar)"/><path id="eqp" d="${line}" filter="url(#gl)" style="fill:none;stroke:${col};stroke-width:2.2;stroke-linejoin:round"/>${marks}`;
+  const p=$("#eqp");if(!reduce&&p.getTotalLength){const len=p.getTotalLength();p.style.strokeDasharray=len;p.style.strokeDashoffset=len;p.getBoundingClientRect();p.style.transition="stroke-dashoffset 1.4s ease";p.style.strokeDashoffset=0}
+}
+function renderCal(){
+  const m=S.month||todayCT().slice(0,7);S.month=m;const [Y,M]=m.split("-").map(Number),first=new Date(Date.UTC(Y,M-1,1)),dim=new Date(Date.UTC(Y,M,0)).getUTCDate();
+  $("#calttl").textContent=first.toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+  const net=k=>(S.byDay[k]||[]).reduce((a,g)=>a+g.net,0),keys=[...Array(dim)].map((_,i)=>`${m}-${String(i+1).padStart(2,"0")}`),mx=Math.max(1,...keys.filter(k=>S.byDay[k]).map(k=>Math.abs(net(k))));
+  let h=["S","M","T","W","T","F","S"].map(d=>`<div class="dow">${d}</div>`).join("")+`<button class="empty" tabindex="-1" aria-hidden="true"></button>`.repeat(first.getUTCDay());
+  for(const k of keys){const g=S.byDay[k],n=net(k),st=g?`background:${n>=0?"rgb(62 230 160/":"rgb(255 77 109/"}${(.12+.45*Math.abs(n)/mx).toFixed(2)});border-color:${n>=0?"#3ee6a0":"#ff4d6d"}`:"";
+    h+=`<button type="button" data-day="${k}" style="${st}" aria-label="${k}${g?", "+g.length+" trades":""}"><span class="d">${+k.slice(8)}${S.days[k]?" ✦":""}</span>${g?`<span class="v">${esc(money(n))}</span>`:""}</button>`}
+  $("#cal").innerHTML=h;
+}
+function passFilter(g){const n=S.notes[g.id],f=S.filter;
+  if(f==="win"&&!(g.net>0)||f==="loss"&&g.net>0||f==="break"&&!g.flags.length||f==="todo"&&n||f==="done"&&!n)return false;
+  if(S.q){const hay=[n?.comment,n?.setup,n?.emotion,...(n?.tags||[]),g.contract].join(" ").toLowerCase();if(!hay.includes(S.q))return false}return true}
+function renderLedger(){
+  $("#filters").innerHTML=[["all","All"],["win","Wins"],["loss","Losses"],["break","Rule breaks"],["todo","Not reviewed"],["done","Reviewed"]].map(([k,l])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${S.filter===k}">${l}</button>`).join("");
+  const rows=S.groups.filter(passFilter).reverse(),vis=rows.slice(0,S.shown);
+  $("#ledger tbody").innerHTML=vis.length?vis.map(g=>{const n=S.notes[g.id];
+    return`<tr data-g="${esc(g.id)}"><td class="num">${esc(mdF.format(new Date(g.entryIso)))} ${esc(tF.format(new Date(g.entryIso)))}</td><td>${esc(g.contract)}</td><td>${g.side==="long"?"Long":"Short"}</td><td class="r num">${esc(g.qty)}${g.accts.size>1?" × "+g.accts.size:""}</td><td class="r num">${esc(holdTxt(g.hold))}</td><td class="r num ${cls(g.net)}">${esc(money(g.net))}</td><td>${g.flags.map(f=>`<span class="flag bad">${esc(f)}</span>`).join("")||'<span class="flag ok">In rules</span>'}</td><td>${n?`<span class="flag info">${esc(n.grade||"Noted")}</span>${(n.tags||[]).slice(0,2).map(t=>`<span class="flag info">${esc(t)}</span>`).join("")}`:'<span class="mute" style="font-size:12px">Review +40 XP</span>'}</td></tr>`}).join(""):`<tr><td colspan="8" class="mute">No trades match.</td></tr>`;
+  $("#more").hidden=rows.length<=S.shown;
+}
+function barSet(title,cap,rows){const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));
+  return`<div class="win card"><h3>${esc(title)}</h3><div class="cap">${esc(cap)}</div><div class="bars">${rows.map(([l,v])=>{const w=Math.abs(v)/mx*50;return`<div class="bar"><span class="lab">${esc(l)}</span><span class="track"><span class="mid"></span><i style="left:${v>=0?50:50-w}%;width:${w}%;background:${v>=0?"#3ee6a0":"#ff4d6d"}"></i></span><span class="val num ${cls(v)}">${esc(money(v))}</span></div>`}).join("")||'<span class="mute">Not enough data yet.</span>'}</div></div>`}
+function renderInsights(){
+  const G=S.groups,sum=a=>a.reduce((x,g)=>x+g.net,0),grp=f=>{const o={};for(const g of G){const k=f(g);if(k!=null)(o[k]=o[k]||[]).push(g)}return o};
+  const hrs=grp(g=>g.hour),hourRows=Object.keys(hrs).map(Number).sort((a,b)=>a-b).map(h=>[`${h%12||12}${h<12?"am":"pm"} · ${hrs[h].length}`,sum(hrs[h])]);
+  const holdRows=[[0,1e4,"Under 10s"],[1e4,6e4,"10–60s"],[6e4,3e5,"1–5 min"],[3e5,18e5,"5–30 min"],[18e5,1e13,"30 min+"]].map(([a,b,l])=>{const s=G.filter(g=>g.hold>=a&&g.hold<b);return s.length?[`${l} · ${s.length}`,sum(s)]:null}).filter(Boolean);
+  const ruleRows=[["Before your stop",G.filter(g=>!g.flags.includes("After stop"))],["After your stop",G.filter(g=>g.flags.includes("After stop"))],["Off hours",G.filter(g=>g.flags.includes("Off hours"))],["Fast re-entry",G.filter(g=>g.flags.includes("Fast re-entry"))]].filter(r=>r[1].length).map(([l,s])=>[`${l} · ${s.length}`,sum(s)]);
+  const tag={};for(const g of G){const n=S.notes[g.id];if(!n)continue;for(const t of [...(n.tags||[]),n.setup,n.grade&&"Grade "+n.grade].filter(Boolean))(tag[t]=tag[t]||[]).push(g)}
+  const rows=o=>Object.entries(o).map(([k,s])=>[`${k} · ${s.length}`,sum(s)]).sort((a,b)=>b[1]-a[1]);
+  $("#insights").innerHTML=barSet("Your rules","Net P&L before and after you hit your stop",ruleRows)+barSet("Time of day (CT)","Net P&L by entry hour",hourRows)+barSet("Hold time","Quick clicks versus trades you let work",holdRows)+barSet("Side and contract","Where the money goes",[...rows(grp(g=>g.side==="long"?"Longs":"Shorts")),...rows(grp(g=>g.contract))])+barSet("Your tags and grades","Fills in as you review trades",rows(tag));
+}
+function fillAccounts(){
+  const sel=$("#acct"),used=new Set(S.trades.map(t=>t.account_id));
+  const list=S.accounts.filter(a=>used.has(a.id)||a.status==="InProgress").sort((a,b)=>(b.status==="InProgress")-(a.status==="InProgress")||String(b.created_at).localeCompare(String(a.created_at)));
+  sel.innerHTML=`<option value="all">All accounts</option>`+list.map(a=>`<option value="${esc(a.id)}">${esc((a.plan?.name||"Account")+" · …"+String(a.account_number||"").slice(-4)+" · "+(a.status==="InProgress"?"Active":a.status||""))}</option>`).join("");
+  sel.value=list.some(a=>a.id===S.acct)?S.acct:"all";S.acct=sel.value;
+}
+let booted=false;
+function renderAll(){build();renderTop();drawEq();renderCal();renderLedger();renderInsights();renderQuests();renderSystem(!booted);if(!booted&&S.trades.length){booted=true;boot()}}
+
+/* fun: typing, particles, level-up, toasts, floating XP */
+function type(txt){const el=$("#typer");if(reduce){el.textContent=txt;return Promise.resolve()}let i=0;el.textContent="";return new Promise(r=>{const t=setInterval(()=>{el.textContent=txt.slice(0,++i);if(i>=txt.length){clearInterval(t);r()}},22)})}
+async function boot(){const s=system();await type(`[ SYSTEM ] Player recognized. ${S.groups.length} trades loaded. Rank ${s.rank}, Lv. ${s.lv}.`);await new Promise(r=>setTimeout(r,1500));
+  const d=S.byDay[todayCT()]||[];await type(d.some(g=>g.flags.includes("After stop"))?"[ WARNING ] You traded past your stop today. The System is watching.":s.streak?`[ SYSTEM ] Clean-day streak: ${s.streak}. Keep it alive.`:"[ QUEST ] Clear today's quests to gain XP.")}
+const fx=$("#fx"),ctx=fx.getContext("2d");let parts=[],raf=0;
+function burst(x,y,n,col){if(reduce)return;fx.width=innerWidth;fx.height=innerHeight;for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=2+Math.random()*6;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,l:60+Math.random()*40,c:col[i%col.length],s:1.5+Math.random()*3})}if(!raf)raf=requestAnimationFrame(tick)}
+function tick(){ctx.clearRect(0,0,fx.width,fx.height);parts=parts.filter(p=>p.l-->0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.vx*=.99;ctx.globalAlpha=Math.min(1,p.l/40);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.s,p.s)}raf=parts.length?requestAnimationFrame(tick):0;if(!raf)ctx.clearRect(0,0,fx.width,fx.height)}
+function levelUp(s){$("#lvsub").textContent=`Lv. ${s.lv} · ${rankName[s.rank]}`;$("#lvmsg").textContent=`Title: ${s.title}. Discipline is the only stat that compounds.`;$("#modal").classList.add("on");$("#lvok").focus();burst(innerWidth/2,innerHeight/2,160,["#ffcf4d","#5cc8ff","#ffffff"])}
+function toast(t){const d=document.createElement("div");d.className="win toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+function floatXP(el,t){const r=el.getBoundingClientRect(),d=document.createElement("div");d.className="float";d.textContent=t;d.style.left=r.left+r.width/2-20+"px";d.style.top=r.top-10+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),1400);burst(r.left+r.width/2,r.top,40,["#ffcf4d","#5cc8ff"])}
+$("#lvok").onclick=()=>$("#modal").classList.remove("on");
+
+/* drawers */
+function openD(el){for(const d of document.querySelectorAll(".drawer")){d.classList.remove("on");d.setAttribute("aria-hidden","true")}el.classList.add("on");el.setAttribute("aria-hidden","false");document.body.classList.add("open");el.querySelector("button")?.focus()}
+function closeD(){for(const d of document.querySelectorAll(".drawer")){d.classList.remove("on");d.setAttribute("aria-hidden","true")}document.body.classList.remove("open")}
+const seg=(name,opts,val,multi)=>`<div class="seg" data-seg="${name}" data-multi="${multi?1:0}">${opts.map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${multi?(val||[]).includes(o):val===o}">${esc(o)}</button>`).join("")}</div>`;
+const readSeg=(root,name)=>{const s=root.querySelector(`[data-seg="${name}"]`),on=[...s.querySelectorAll('[aria-pressed="true"]')].map(b=>b.dataset.v);return s.dataset.multi==="1"?on:on[0]||""};
+function openTrade(id){
+  const g=S.groups.find(x=>x.id===id);if(!g)return;const n=S.notes[id]||{},el=$("#tdrawer");
+  const acc=[...g.accts].map(a=>S.accounts.find(x=>x.id===a)).filter(Boolean).map(a=>(a.plan?.name||"")+" …"+String(a.account_number).slice(-4)).join(", ");
+  el.innerHTML=`<div class="dhead"><div><div class="tag">[ BATTLE REPORT ]</div><h2>${g.side==="long"?"Long":"Short"} ${esc(g.contract)} <span class="${cls(g.net)}">${esc(money(g.net))}</span></h2><div class="mute" style="font-size:14px">${esc(mdF.format(new Date(g.entryIso)))}, ${esc(tF.format(new Date(g.entryIso)))} CT · ${g.flags.length?esc(g.flags.join(", ")):"Inside your rules"}</div></div><button class="btn x" type="button" data-close aria-label="Close">×</button></div>
+  <div class="facts"><div>Entry<b>${esc(g.entry)}</b></div><div>Exit<b>${esc(g.exit)}</b></div><div>Size<b>${esc(g.qty)}${g.accts.size>1?" × "+g.accts.size:""}</b></div><div>Hold<b>${esc(holdTxt(g.hold))}</b></div><div>Gross<b class="${cls(g.gross)}">${esc(money(g.gross))}</b></div><div>Fees<b>${esc(money(g.fees))}</b></div></div>
+  ${acc?`<p class="mute" style="font-size:12px;margin-top:-6px">${esc(acc)}</p>`:""}
+  <div class="f"><span>Grade</span>${seg("grade",["S","A","B","C","F"],n.grade)}</div>
+  <div class="f"><span>Setup</span>${seg("setup",SETUPS,n.setup)}</div>
+  <div class="f"><span>What happened</span>${seg("tags",TAGS,n.tags,1)}</div>
+  <div class="f"><span>How you felt</span>${seg("emotion",EMO,n.emotion)}</div>
+  <label class="f"><span>Comment</span><textarea id="tcomment" placeholder="Why you took it, what you saw, what you'd do differently">${esc(n.comment||"")}</textarea></label>
+  <label class="f"><span>Chart link</span><input id="tlink" type="url" placeholder="https://www.tradingview.com/x/…" value="${esc(n.link||"")}"></label>
+  ${/^https:\/\//.test(n.link||"")?`<p style="margin-top:-6px"><a style="color:var(--sys)" href="${esc(n.link)}" target="_blank" rel="noopener">Open chart</a></p>`:""}
+  <div class="savebar"><button class="btn gold" type="button" id="tsave">Save report${n.updatedAt?"":" (+40 XP)"}</button><button class="btn" type="button" id="tday">Open ${esc(g.day)}</button><span id="tmsg" class="mute" style="font-size:14px"></span></div>`;
+  el.dataset.g=id;openD(el);
+}
+async function saveTrade(btn){
+  const el=$("#tdrawer"),id=el.dataset.g,msg=$("#tmsg"),isNew=!S.notes[id];
+  const body={grade:readSeg(el,"grade"),setup:readSeg(el,"setup"),tags:readSeg(el,"tags"),emotion:readSeg(el,"emotion"),comment:$("#tcomment").value.trim(),link:$("#tlink").value.trim(),updatedAt:new Date().toISOString()};
+  msg.textContent="Saving…";
+  try{await store.save("notes",id,body);S.notes[id]=body;msg.textContent="Saved";if(isNew)floatXP(btn,"+40 XP");renderLedger();renderInsights();renderQuests();renderSystem()}catch(e){msg.textContent=e?.code==="quota_exceeded"||e?.message==="full"?"Storage is full.":"Couldn't save — try again."}
+}
+function openDay(day){
+  const G=S.byDay[day]||[],j=S.days[day]||{},el=$("#ddrawer"),net=G.reduce((a,g)=>a+g.net,0),clean=G.length&&!G.some(g=>g.flags.includes("After stop"));
+  el.innerHTML=`<div class="dhead"><div><div class="tag">[ DAY RECORD ]</div><h2>${esc(new Date(day+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}))}</h2><div class="${cls(net)}" style="font-weight:600">${G.length?esc(money(net))+" · "+G.length+" trades"+(clean?" · clean day +100 XP":""):"No trades this day"}</div></div><button class="btn x" type="button" data-close aria-label="Close">×</button></div>
+  ${G.length?`<div class="seq">${G.map(g=>`<button type="button" data-g="${esc(g.id)}" class="${cls(g.net)}">${esc(tF.format(new Date(g.entryIso)))} ${g.net>0?"W":"L"} ${esc(money(g.net))}${g.flags.includes("After stop")?" ⚑":""}</button>`).join("")}</div><p class="mute" style="font-size:12px;margin-top:-6px">⚑ taken after your stop rule</p>`:""}
+  <label class="f"><span>Pre-market plan (+40 XP)</span><textarea id="jplan" placeholder="Levels, bias, which setups you'll take, max loss">${esc(j.plan||"")}</textarea></label>
+  <div class="f"><span>Mood</span>${seg("mood",["1","2","3","4","5"],j.mood)}</div>
+  <div class="f"><span>Did you follow your rules?</span>${seg("followed",["Yes","Mostly","No"],j.followed)}</div>
+  <label class="f"><span>Review and lessons (+80 XP)</span><textarea id="jreview" placeholder="What went right, what went wrong, one thing to fix tomorrow">${esc(j.review||"")}</textarea></label>
+  <div class="savebar"><button class="btn gold" type="button" id="jsave">Save record</button><button class="btn" type="button" id="coachbtn" ${sample&&G.length?"":"hidden"}>Ask Claude to review this day</button><span id="jmsg" class="mute" style="font-size:14px"></span></div><div id="coachout"></div>`;
+  el.dataset.day=day;openD(el);
+}
+async function saveDay(btn){
+  const el=$("#ddrawer"),day=el.dataset.day,msg=$("#jmsg"),old=S.days[day]||{};
+  const body={plan:$("#jplan").value.trim(),mood:readSeg(el,"mood"),followed:readSeg(el,"followed"),review:$("#jreview").value.trim(),updatedAt:new Date().toISOString()};
+  const gain=(body.plan&&!old.plan?40:0)+(body.review&&!old.review?80:0);msg.textContent="Saving…";
+  try{await store.save("days",day,body);S.days[day]=body;msg.textContent="Saved";if(gain)floatXP(btn,`+${gain} XP`);renderCal();renderQuests();renderSystem()}catch{msg.textContent="Couldn't save — try again."}
+}
+let coachCtl=null;
+async function coach(){
+  const el=$("#ddrawer"),day=el.dataset.day,G=S.byDay[day]||[],out=$("#coachout"),r=S.rules;if(!sample)return;coachCtl?.abort();coachCtl=new AbortController();
+  const rows=G.map(g=>{const n=S.notes[g.id]||{};return{time:tF.format(new Date(g.entryIso)),contract:g.contract,side:g.side,size:g.qty,accounts:g.accts.size,hold:holdTxt(g.hold),net:Math.round(g.net),flags:g.flags,grade:n.grade,setup:n.setup,tags:n.tags,emotion:n.emotion,comment:n.comment}});
+  const j={plan:$("#jplan").value,mood:readSeg(el,"mood"),followed:readSeg(el,"followed"),review:$("#jreview").value};
+  const prompt=`You are "the System" from a leveling-up anime, acting as a strict but fair futures trading coach for a prop-firm trader. Speak in short bracketed notices like "[ SYSTEM ]" and "[ WARNING ]", but give real, specific coaching. Their rules: stop after ${r.maxLosses} loss(es), after ${r.maxWins} wins, or after 1 win and 1 loss; trade only ${r.start}:00-${r.end}:00 Central; strategy is a 15-minute opening range breakout on NQ/MNQ.\n\nTrades in order (JSON): ${JSON.stringify(rows)}\nJournal (JSON): ${JSON.stringify(j)}\n\nUnder 170 words, plain text: a verdict line with the day's net, where they kept or broke rules (name the trade times), the single costliest behavior, and one quest for tomorrow. Use only this data.`;
+  out.innerHTML=`<div class="coach" id="coachtxt">[ SYSTEM ] Analyzing…</div>`;
+  try{await sample(prompt,{signal:coachCtl.signal,cache:false,onText:({text})=>{const t=$("#coachtxt");if(t)t.textContent=text}})}
+  catch(e){const t=$("#coachtxt");if(t)t.textContent=e?.code==="not_granted"?"Claude review isn't available here.":e?.code==="rate_limited"?"Too many requests — try again in a minute.":e?.text||"Couldn't get a review right now."}
+}
+
+/* data inside claude.ai: the Hyperprop connector */
+const MSG={server_not_connected:"Hyperprop isn't connected. Add it in claude.ai Settings → Connectors, then Refresh.",needs_reauth:"Your Hyperprop connection expired. Reconnect it in claude.ai Settings → Connectors.",selection_required:"Pick which Hyperprop connector to use in the prompt, then Refresh.",not_in_manifest:"This page isn't allowed to read Hyperprop here.",blocked_by_policy:"Reading Hyperprop isn't available here.",approval_required:"Approve Hyperprop access for this page, then Refresh.",server_unavailable:"Hyperprop didn't answer. Refresh in a moment.",held_export:"Connectors can't run on this copy of the page."};
+let unA=null,unT=null,limit=500,got=false;
+function watch(){unA?.();unT?.();note("[ SYSTEM ] Syncing with Hyperprop…");
+  const timer=setTimeout(()=>{if(!got)note("Still waiting on Hyperprop — if a permission prompt is open, allow it.")},10000);
+  unA=mcp.watchTool(SERVER,"list_accounts",null,ev=>{if(ev.type==="data"){S.accounts=arr(ev.result.payload);fillAccounts();if(got)renderAll()}},{cache:{staleTime:12e4,gcTime:6048e5}});
+  unT=mcp.watchTool(SERVER,"get_journal_trades",{limit},ev=>{
+    if(ev.type==="data"){got=true;clearTimeout(timer);S.trades=arr(ev.result.payload);fillAccounts();renderAll();const at=ev.result.cache?.storedAt;note(`${S.trades.length} fills synced${at?" · "+new Date(at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):""}`)}
+    else{clearTimeout(timer);const c=ev.error?.code;if(c==="response_too_large"&&limit>150){limit=150;watch();return}note(MSG[c]||`Couldn't load trades (${c||"error"}). Refresh to try again.`,true)}
+  },{cache:{staleTime:12e4,gcTime:6048e5}});
+}
+async function startDb(){
+  db=await claude.use("db");if(!db){store.loadLocal();return}
+  db.collection("notes").onSnapshot(s=>{S.notes={};for(const d of s.docs)S.notes[d.id]=d.data();if(S.trades.length)renderAll()},()=>{});
+  db.collection("days").onSnapshot(s=>{S.days={};for(const d of s.docs)S.days[d.id]=d.data();if(S.trades.length){renderCal();renderQuests();renderSystem(true)}},()=>{});
+  db.doc("settings/rules").onSnapshot(s=>{if(s.exists){S.rules={...S.rules,...s.data()};fillRules();if(S.trades.length)renderAll()}},()=>{});
+  db.doc("meta/main").onSnapshot(s=>{if(s.exists)S.meta=s.data()},()=>{});
+}
+
+/* data on GitHub Pages: the Hyperprop API with the trader's own key */
+let sess="";
+async function rpc(key,body,auth){const h={"Content-Type":"application/json","Accept":"application/json, text/event-stream"};if(auth==="bearer")h.Authorization="Bearer "+key;else h["X-API-Key"]=key;if(sess)h["Mcp-Session-Id"]=sess;
+  const r=await fetch(API,{method:"POST",headers:h,body:JSON.stringify(body)});if(r.status===401||r.status===403){const e=new Error("auth");e.auth=true;throw e}if(!r.ok&&r.status!==202)throw new Error("HTTP "+r.status);
+  sess=r.headers.get("Mcp-Session-Id")||sess;if(!("id" in body))return null;const ct=r.headers.get("content-type")||"",t=await r.text();
+  if(ct.includes("event-stream")){const js=t.split("\n").filter(l=>l.startsWith("data:")).map(l=>{try{return JSON.parse(l.slice(5))}catch{return null}}).filter(Boolean);return js.find(j=>j.id===body.id)||js.pop()}return JSON.parse(t)}
+async function hp(tool,args,key,auth){const r=await rpc(key,{jsonrpc:"2.0",id:Date.now()+Math.random(),method:"tools/call",params:{name:tool,arguments:args||{}}},auth);if(r?.error)throw new Error(r.error.message||"tool error");const c=r?.result;if(c?.isError)throw new Error(c.content?.[0]?.text||"tool error");
+  if(c?.structuredContent)return c.structuredContent;try{return JSON.parse(c?.content?.[0]?.text||"null")}catch{return null}}
+async function directLoad(){
+  const key=lsGet(LSK,"");if(!key){note("Press Connect and paste your Hyperprop read-only key to load trades. It stays in this browser only.");return}
+  note("[ SYSTEM ] Syncing with Hyperprop…");
+  for(const auth of ["bearer","xkey"]){sess="";
+    try{await rpc(key,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"trader-system",version:"1.0"}}},auth);
+      await rpc(key,{jsonrpc:"2.0",method:"notifications/initialized"},auth).catch(()=>{});
+      const a=await hp("list_accounts",{},key,auth),t=await hp("get_journal_trades",{limit:500},key,auth);
+      S.accounts=arr(a);S.trades=arr(t);lsSet(LST,{at:Date.now(),accounts:S.accounts,trades:S.trades});fillAccounts();renderAll();note(`${S.trades.length} fills synced from Hyperprop`);return}
+    catch(e){if(e.auth)continue;
+      note(e instanceof TypeError?"Hyperprop blocked this website from reading your account (browser security). Load a trades file with Import under [ RULES ], or open your journal inside Claude.":"Couldn't sync: "+e.message,true);return}
+  }
+  note("Hyperprop rejected that key. Create a read-only personal key in Hyperprop → Settings → API keys and connect again.",true);
+}
+function openKey(){const el=$("#kdrawer"),has=!!lsGet(LSK,"");
+  el.innerHTML=`<div class="dhead"><div><div class="tag">[ LINK ACCOUNT ]</div><h2>Connect Hyperprop</h2></div><button class="btn x" type="button" data-close aria-label="Close">×</button></div>
+  <p>Paste a <b>read-only</b> personal API key from Hyperprop → Settings → API keys. It's saved only in this browser on this device, never on the website, and it can't place trades.</p>
+  <label class="f"><span>API key</span><input id="kval" type="password" autocomplete="off" placeholder="${has?"Key saved — paste a new one to replace it":"hpp_…"}"></label>
+  <div class="savebar"><button class="btn gold" type="button" id="ksave">Save and sync</button>${has?'<button class="btn" type="button" id="kforget">Forget key</button>':""}<span id="kmsg" class="mute" style="font-size:14px"></span></div>
+  <p class="mute" style="font-size:13px">No key, or Hyperprop blocks this site? Ask Claude for a trades file and load it with Import under [ RULES ].</p>`;openD(el)}
+
+/* events */
+$("#acct").onchange=e=>{S.acct=e.target.value;S.shown=50;renderAll()};
+$("#range").onchange=e=>{S.range=e.target.value;S.shown=50;renderAll()};
+$("#refresh").onclick=async()=>{if(mcp){try{await mcp.invalidate(SERVER)}catch{}got=false;watch()}else directLoad()};
+$("#setup").onclick=openKey;
+$("#filters").onclick=e=>{const b=e.target.closest("[data-f]");if(b){S.filter=b.dataset.f;S.shown=50;renderLedger()}};
+$("#q").oninput=e=>{S.q=e.target.value.trim().toLowerCase();S.shown=50;renderLedger()};
+$("#more").onclick=()=>{S.shown+=50;renderLedger()};
+$("#ledger tbody").onclick=e=>{const tr=e.target.closest("tr[data-g]");if(tr)openTrade(tr.dataset.g)};
+$("#cal").onclick=e=>{const b=e.target.closest("[data-day]");if(b)openDay(b.dataset.day)};
+const shiftM=d=>{const [y,m]=S.month.split("-").map(Number);S.month=new Date(Date.UTC(y,m-1+d,1)).toISOString().slice(0,7);renderCal()};
+$("#calprev").onclick=()=>shiftM(-1);$("#calnext").onclick=()=>shiftM(1);
+$("#scrim").onclick=closeD;document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeD();$("#modal").classList.remove("on")}});
+for(const el of document.querySelectorAll(".drawer"))el.addEventListener("click",e=>{
+  if(e.target.closest("[data-close]"))return closeD();
+  const sb=e.target.closest(".seg button");if(sb){const s=sb.parentElement;if(s.dataset.multi==="1")sb.setAttribute("aria-pressed",sb.getAttribute("aria-pressed")!=="true");else{const on=sb.getAttribute("aria-pressed")==="true";for(const b of s.children)b.setAttribute("aria-pressed","false");sb.setAttribute("aria-pressed",String(!on))}return}
+  const id=e.target.id;
+  if(id==="tsave")return saveTrade(e.target);if(id==="jsave")return saveDay(e.target);if(id==="coachbtn")return coach();
+  if(id==="tday"){const g=S.groups.find(x=>x.id===el.dataset.g);if(g)openDay(g.day);return}
+  if(id==="ksave"){const v=$("#kval").value.trim();if(!v){$("#kmsg").textContent="Paste a key first.";return}lsSet(LSK,v);$("#kval").value="";closeD();directLoad();return}
+  if(id==="kforget"){try{localStorage.removeItem(LSK)}catch{}closeD();note("Key removed from this browser.");return}
+  const gb=e.target.closest(".seq [data-g]");if(gb)openTrade(gb.dataset.g);
+});
+function fillRules(){const f=$("#rules");for(const k of ["maxLosses","maxWins","start","end"])f.elements[k].value=S.rules[k]}
+$("#rules").onsubmit=async e=>{e.preventDefault();const f=e.target,r={};for(const k of ["maxLosses","maxWins","start","end"])r[k]=Math.max(0,Math.min(24,parseInt(f.elements[k].value,10)||0));
+  if(r.end<=r.start){$("#rulesmsg").textContent="End must be after start.";return}S.rules={...S.rules,...r};renderAll();
+  try{if(db)await db.doc("settings/rules").set(r);else{const all=lsGet(LS,{});all.settings={rules:r};lsSet(LS,all)}$("#rulesmsg").textContent="Saved"}catch{$("#rulesmsg").textContent="Couldn't save."}};
+$("#export").onclick=async()=>{const data=JSON.stringify({notes:S.notes,days:S.days,settings:{rules:S.rules}});try{await navigator.clipboard.writeText(data);toast("[ SYSTEM ] Backup copied. Paste it into a note to keep it safe.")}catch{toast("Copy failed — your browser blocked the clipboard.")}};
+$("#import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());
+  if(Array.isArray(j.trades)||Array.isArray(j?.data?.trades)){S.trades=arr(j.trades?j:j.data);if(Array.isArray(j.accounts))S.accounts=j.accounts;lsSet(LST,{at:Date.now(),accounts:S.accounts,trades:S.trades});fillAccounts();renderAll();toast(`[ SYSTEM ] ${S.trades.length} fills imported.`)}
+  else if(j.notes||j.days){for(const [k,v] of Object.entries(j.notes||{}))await store.save("notes",k,v);for(const [k,v] of Object.entries(j.days||{}))await store.save("days",k,v);Object.assign(S.notes,j.notes||{});Object.assign(S.days,j.days||{});renderAll();toast("[ SYSTEM ] Backup restored.")}
+  else toast("That file isn't a trades file or a backup.")}catch{toast("Couldn't read that file.")}e.target.value=""};
+const eqRO=new ResizeObserver(drawEq);eqRO.observe($("#eqfig"));
+fillRules();
+if(inClaude){$("#setup").hidden=true;renderAll();(async()=>{mcp=await claude.use("mcp");if(mcp)watch();else note("Open this page in claude.ai to sync with Hyperprop.",true);await startDb();sample=await claude.use("sample")})()}
+else{store.loadLocal();fillRules();const c=lsGet(LST,null);if(c){S.accounts=c.accounts||[];S.trades=c.trades||[];fillAccounts()}renderAll();if(c)note(`Showing trades saved in this browser on ${new Date(c.at).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}.`);directLoad()}
+}
+</script>
+</body>
+</html>
