@@ -465,6 +465,7 @@ async function hp(tool,args,key,auth){const r=await rpc(key,{jsonrpc:"2.0",id:Da
   if(c?.structuredContent)return c.structuredContent;try{return JSON.parse(c?.content?.[0]?.text||"null")}catch{return null}}
 async function directLoad(){
   const key=lsGet(LSK,"");if(!key){note("Press Connect and paste your Hyperprop read-only key to load trades. It stays in this browser only.");return}
+  if(/[^\x21-\x7e]/.test(key)||key.length<24){note("The saved key is the shortened preview, not the full key. Press Connect and paste a full read-only key (Hyperprop shows it once, when you create it).",true);return}
   note("[ SYSTEM ] Syncing with Hyperprop…");
   for(const auth of ["bearer","xkey"]){sess="";
     try{await rpc(key,{jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2025-06-18",capabilities:{},clientInfo:{name:"trader-system",version:"1.0"}}},auth);
@@ -502,7 +503,9 @@ for(const el of document.querySelectorAll(".drawer"))el.addEventListener("click"
   const id=e.target.id;
   if(id==="tsave")return saveTrade(e.target);if(id==="jsave")return saveDay(e.target);if(id==="coachbtn")return coach();
   if(id==="tday"){const g=S.groups.find(x=>x.id===el.dataset.g);if(g)openDay(g.day);return}
-  if(id==="ksave"){const v=$("#kval").value.trim();if(!v){$("#kmsg").textContent="Paste a key first.";return}lsSet(LSK,v);$("#kval").value="";closeD();directLoad();return}
+  if(id==="ksave"){const v=$("#kval").value.trim();if(!v){$("#kmsg").textContent="Paste a key first.";return}
+    if(/…|\.\.\./.test(v)||/[^\x21-\x7e]/.test(v)||v.length<24){$("#kmsg").textContent="That's the shortened preview from Hyperprop's key list (it has … in the middle). Hyperprop shows the full key only once, when you create it: make a new read-only key and copy it right away.";return}
+    lsSet(LSK,v);$("#kval").value="";closeD();directLoad();return}
   if(id==="kforget"){try{localStorage.removeItem(LSK)}catch{}closeD();note("Key removed from this browser.");return}
   const gb=e.target.closest(".seq [data-g]");if(gb)openTrade(gb.dataset.g);
 });
