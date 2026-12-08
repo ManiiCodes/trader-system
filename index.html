@@ -175,7 +175,7 @@ td.r,th.r{text-align:right}
       <div style="align-self:end"><button class="btn gold" type="submit">Save rules</button> <span id="rulesmsg" class="mute" style="font-size:14px"></span></div>
     </form>
     <p class="mute" style="font-size:14px">XP: +20 per trade inside your rules · +40 per trade you review · +40 for a pre-market plan · +80 for a day review · +100 for a clean day (no trades after your stop). Penalties: −30 per trade after your stop, −10 per trade outside your hours. Trade XP and penalties count from the moment you first opened this page (your Awakening); reviewing older trades still earns XP. Level n needs 120 × n² XP total. Ranks: E (Lv 1–4), D (5–9), C (10–14), B (15–19), A (20–29), S (30+).</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="export">Copy backup</button><label class="btn" style="display:inline-flex;align-items:center">Import backup or trades file<input type="file" id="import" accept=".json,application/json" hidden></label></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" type="button" id="export">Copy backup</button><button class="btn" type="button" id="dltrades">Download trades file</button><label class="btn" style="display:inline-flex;align-items:center">Import backup or trades file<input type="file" id="import" accept=".json,application/json" hidden></label></div>
   </details>
 </div></section>
 
@@ -464,7 +464,7 @@ async function rpc(key,body,auth){const h={"Content-Type":"application/json","Ac
 async function hp(tool,args,key,auth){const r=await rpc(key,{jsonrpc:"2.0",id:Date.now()+Math.random(),method:"tools/call",params:{name:tool,arguments:args||{}}},auth);if(r?.error)throw new Error(r.error.message||"tool error");const c=r?.result;if(c?.isError)throw new Error(c.content?.[0]?.text||"tool error");
   if(c?.structuredContent)return c.structuredContent;try{return JSON.parse(c?.content?.[0]?.text||"null")}catch{return null}}
 async function directLoad(){
-  const key=lsGet(LSK,"");if(!key){note("Press Connect and paste your Hyperprop read-only key to load trades. It stays in this browser only.");return}
+  const key=String(lsGet(LSK,"")||"").trim().replace(/^["'`]+|["'`]+$/g,"");if(!key){note("Press Connect and paste your Hyperprop read-only key to load trades. It stays in this browser only.");return}
   if(/[^\x21-\x7e]/.test(key)||key.length<24){note("The saved key is the shortened preview, not the full key. Press Connect and paste a full read-only key (Hyperprop shows it once, when you create it).",true);return}
   note("[ SYSTEM ] Syncing with Hyperprop…");
   for(const auth of ["bearer","xkey"]){sess="";
@@ -473,7 +473,7 @@ async function directLoad(){
       const a=await hp("list_accounts",{},key,auth),t=await hp("get_journal_trades",{limit:500},key,auth);
       S.accounts=arr(a);S.trades=arr(t);lsSet(LST,{at:Date.now(),accounts:S.accounts,trades:S.trades});fillAccounts();renderAll();note(`${S.trades.length} fills synced from Hyperprop`);return}
     catch(e){if(e.auth)continue;
-      note(e instanceof TypeError?"Hyperprop blocked this website from reading your account (browser security). Load a trades file with Import under [ RULES ], or open your journal inside Claude.":"Couldn't sync: "+e.message,true);return}
+      note(e instanceof TypeError?"Your key works, but Hyperprop doesn't let websites read account data directly. Open your journal inside Claude, press Download trades file, then load that file here with Import under [ RULES ].":"Couldn't sync: "+e.message,true);return}
   }
   note("Hyperprop rejected that key. Create a read-only personal key in Hyperprop → Settings → API keys and connect again.",true);
 }
@@ -482,7 +482,7 @@ function openKey(){const el=$("#kdrawer"),has=!!lsGet(LSK,"");
   <p>Paste a <b>read-only</b> personal API key from Hyperprop → Settings → API keys. It's saved only in this browser on this device, never on the website, and it can't place trades.</p>
   <label class="f"><span>API key</span><input id="kval" type="password" autocomplete="off" placeholder="${has?"Key saved — paste a new one to replace it":"hpp_…"}"></label>
   <div class="savebar"><button class="btn gold" type="button" id="ksave">Save and sync</button>${has?'<button class="btn" type="button" id="kforget">Forget key</button>':""}<span id="kmsg" class="mute" style="font-size:14px"></span></div>
-  <p class="mute" style="font-size:13px">No key, or Hyperprop blocks this site? Ask Claude for a trades file and load it with Import under [ RULES ].</p>`;openD(el)}
+  <p class="mute" style="font-size:13px">Hyperprop only lets this site read your trades from a file: open your journal inside Claude, press Download trades file, then load it here with Import under [ RULES ].</p>`;openD(el)}
 
 /* events */
 $("#acct").onchange=e=>{S.acct=e.target.value;S.shown=50;renderAll()};
@@ -503,7 +503,7 @@ for(const el of document.querySelectorAll(".drawer"))el.addEventListener("click"
   const id=e.target.id;
   if(id==="tsave")return saveTrade(e.target);if(id==="jsave")return saveDay(e.target);if(id==="coachbtn")return coach();
   if(id==="tday"){const g=S.groups.find(x=>x.id===el.dataset.g);if(g)openDay(g.day);return}
-  if(id==="ksave"){const v=$("#kval").value.trim();if(!v){$("#kmsg").textContent="Paste a key first.";return}
+  if(id==="ksave"){const v=$("#kval").value.trim().replace(/^["'`]+|["'`]+$/g,"");if(!v){$("#kmsg").textContent="Paste a key first.";return}
     if(/…|\.\.\./.test(v)||/[^\x21-\x7e]/.test(v)||v.length<24){$("#kmsg").textContent="That's the shortened preview from Hyperprop's key list (it has … in the middle). Hyperprop shows the full key only once, when you create it: make a new read-only key and copy it right away.";return}
     lsSet(LSK,v);$("#kval").value="";closeD();directLoad();return}
   if(id==="kforget"){try{localStorage.removeItem(LSK)}catch{}closeD();note("Key removed from this browser.");return}
@@ -514,6 +514,9 @@ $("#rules").onsubmit=async e=>{e.preventDefault();const f=e.target,r={};for(cons
   if(r.end<=r.start){$("#rulesmsg").textContent="End must be after start.";return}S.rules={...S.rules,...r};renderAll();
   try{if(db)await db.doc("settings/rules").set(r);else{const all=lsGet(LS,{});all.settings={rules:r};lsSet(LS,all)}$("#rulesmsg").textContent="Saved"}catch{$("#rulesmsg").textContent="Couldn't save."}};
 $("#export").onclick=async()=>{const data=JSON.stringify({notes:S.notes,days:S.days,settings:{rules:S.rules}});try{await navigator.clipboard.writeText(data);toast("[ SYSTEM ] Backup copied. Paste it into a note to keep it safe.")}catch{toast("Copy failed — your browser blocked the clipboard.")}};
+$("#dltrades").onclick=()=>{if(!S.trades.length){toast("No trades loaded yet.");return}const data=JSON.stringify({exported:new Date().toISOString(),accounts:S.accounts,trades:S.trades}),filename="hyperprop-trades-"+new Date().toISOString().slice(0,10)+".json";
+  if(inClaude){(async()=>{const dl=await claude.use("downloads");if(!dl){toast("Downloads aren't available in this view.");return}try{await dl.save({filename,data});toast("[ SYSTEM ] Trades file saved. Load it on your GitHub site with Import.")}catch{toast("Download cancelled.")}})();return}
+  const u=URL.createObjectURL(new Blob([data],{type:"application/json"})),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("[ SYSTEM ] Trades file downloaded.")};
 $("#import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());
   if(Array.isArray(j.trades)||Array.isArray(j?.data?.trades)){S.trades=arr(j.trades?j:j.data);if(Array.isArray(j.accounts))S.accounts=j.accounts;lsSet(LST,{at:Date.now(),accounts:S.accounts,trades:S.trades});fillAccounts();renderAll();toast(`[ SYSTEM ] ${S.trades.length} fills imported.`)}
   else if(j.notes||j.days){for(const [k,v] of Object.entries(j.notes||{}))await store.save("notes",k,v);for(const [k,v] of Object.entries(j.days||{}))await store.save("days",k,v);Object.assign(S.notes,j.notes||{});Object.assign(S.days,j.days||{});renderAll();toast("[ SYSTEM ] Backup restored.")}
